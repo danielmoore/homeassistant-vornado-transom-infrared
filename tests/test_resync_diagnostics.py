@@ -15,10 +15,11 @@ from pytest_homeassistant.components.diagnostics import (
 from pytest_homeassistant.components.infrared import EMITTER_ENTITY_ID
 from pytest_homeassistant.components.infrared.common import MockInfraredEmitterEntity
 
+from custom_components.vornado_transom_infrared.codes import Key
 from custom_components.vornado_transom_infrared.const import DOMAIN
 from custom_components.vornado_transom_infrared.state import Direction, FanState
 
-from .conftest import setup_entry, state_of
+from .conftest import sent, setup_entry, state_of
 
 FAN = "fan.fan"
 
@@ -32,10 +33,17 @@ START = {
 
 
 async def _setup_with(
-    hass: HomeAssistant, hass_storage: dict[str, Any], throttle: int = 0
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    throttle: int = 0,
+    target: dict[str, Any] = START,
 ) -> MockConfigEntry:
     return await setup_entry(
-        hass, {"throttle_interval": throttle}, hass_storage=hass_storage, state=START
+        hass,
+        {"throttle_interval": throttle},
+        hass_storage=hass_storage,
+        state=target,
+        assumed=START,
     )
 
 
@@ -69,6 +77,38 @@ async def test_resync_sets_target_and_assumed_without_sending(
     assert mock_infrared_emitter_entity.send_command_calls == []
 
 
+async def test_resync_keeping_target_sends_presses_toward_it(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    mock_infrared_emitter_entity: MockInfraredEmitterEntity,
+) -> None:
+    entry = await _setup_with(hass, hass_storage)
+    executor = entry.runtime_data.executor
+
+    await _resync(hass, speed=4, keep_target=True)
+    await executor.wait_idle()
+
+    assert sent(mock_infrared_emitter_entity) == [[Key.DOWN, Key.DOWN], [Key.DOWN]]
+    expected = FanState(power=True, speed=2, setpoint=70)
+    assert executor.target == expected
+    assert executor.status.state == expected
+
+
+async def test_resync_keeping_target_to_target_sends_nothing(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    mock_infrared_emitter_entity: MockInfraredEmitterEntity,
+) -> None:
+    entry = await _setup_with(hass, hass_storage, target={**START, "speed": 4})
+    executor = entry.runtime_data.executor
+
+    await _resync(hass, speed=4, keep_target=True)
+    await executor.wait_idle()
+
+    assert executor.status.state == FanState(power=True, speed=4, setpoint=70)
+    assert mock_infrared_emitter_entity.send_command_calls == []
+
+
 async def test_resync_keeps_unspecified_fields(
     hass: HomeAssistant,
     hass_storage: dict[str, Any],
@@ -98,6 +138,7 @@ async def test_resync_keeps_unspecified_fields(
         {"setpoint": 91},
         {"direction": "sideways"},
         {"power": "maybe"},
+        {"keep_target": "maybe"},
     ],
 )
 async def test_resync_rejects_invalid_fields(

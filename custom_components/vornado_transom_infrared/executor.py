@@ -69,16 +69,25 @@ class Executor:
         self.target = target
         self._changed.set()
         self._notify()
-        if self._task is None or self._task.done():
-            self._task = self.create_task(self._run())
+        self._start()
 
-    def resync(self, state: FanState) -> None:
-        """Set target and assumed state to state without sending."""
+    def resync(self, state: FanState, *, keep_target: bool = False) -> None:
+        """Set the assumed state without sending.
+
+        With keep_target, then send what moves it to the target. Otherwise the
+        target becomes state too, so nothing is sent.
+        """
         self._resyncs += 1
-        self.target = state
+        if not keep_target:
+            self.target = state
         self.status = UnitStatus(state, self.status.idle_at)
         self._changed.set()
         self._notify()
+        self._start()
+
+    def _start(self) -> None:
+        if self._task is None or self._task.done():
+            self._task = self.create_task(self._run())
 
     async def wait_idle(self) -> None:
         if self._task is not None:

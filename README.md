@@ -68,7 +68,7 @@ IR is one-way, so the integration dead-reckons the fan's state: it remembers wha
 
 ## Resync
 
-If someone used the remote or the panel, or the fan lost power, the assumed state drifts. Compare the diagnostic entities with the fan, then call `vornado_transom_infrared.set_assumed_state` with the real values. It only updates what the integration believes; nothing is sent. Fields you leave out keep their current assumed value. Any pending or stored change is discarded, and the fan, Mode and Setpoint entities jump to the resynced values.
+If someone used the remote or the panel, or the fan lost power, the assumed state drifts. Compare the diagnostic entities with the fan, then call `vornado_transom_infrared.set_assumed_state` with the real values. Fields you leave out keep their current assumed value. By default nothing is sent: any pending or stored change is discarded, and the fan, Mode and Setpoint entities jump to the resynced values. With `keep_target: true`, those entities keep the state you asked for, and the integration sends the presses that move the fan from the resynced state to it.
 
 ```yaml
 action: vornado_transom_infrared.set_assumed_state

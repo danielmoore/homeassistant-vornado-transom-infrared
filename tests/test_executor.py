@@ -271,6 +271,45 @@ async def test_resync_during_send_keeps_resynced_state_and_counts_idle() -> None
     assert ex.target.speed == 2
 
 
+async def test_resync_keeping_target_sends_presses_toward_it() -> None:
+    fake = Fake()
+    ex = make(fake, ON, UnitStatus(ON, idle_at=0.0))
+    ex.resync(replace(ON, speed=3), keep_target=True)
+    await ex.wait_idle()
+    assert fake.keys() == [[Key.DOWN, Key.DOWN], [Key.DOWN]]
+    assert ex.target == ON
+    assert ex.status.state == ON
+
+
+async def test_resync_keeping_target_to_target_sends_nothing() -> None:
+    fake = Fake()
+    ex = make(fake, ON, UnitStatus(replace(ON, speed=3), idle_at=0.0))
+    ex.resync(ON, keep_target=True)
+    await ex.wait_idle()
+    assert fake.sent == []
+    assert ex.status.state == ON
+
+
+async def test_resync_keeping_target_during_send_replans_from_resynced_state() -> None:
+    async def on_send(count: int) -> None:
+        if count == 1:
+            ex.resync(replace(ON, speed=2), keep_target=True)
+
+    fake = Fake(on_send)
+    ex = make(fake, ON, UnitStatus(ON, idle_at=0.0))
+    calls: list[UnitStatus] = []
+    ex.add_listener(lambda: calls.append(ex.status))
+    ex.request(replace(ON, speed=4))
+    await fake.settle()
+    assert fake.keys() == [[Key.UP, Key.UP]]
+    assert ex.status == UnitStatus(replace(ON, speed=2), idle_at=105.0)
+    assert calls[-1] == ex.status
+    await fake.advance(8.0)
+    await ex.wait_idle()
+    assert fake.sent[1:] == [(108.0, [Key.UP, Key.UP]), (108.0, [Key.UP])]
+    assert ex.status.state == replace(ON, speed=4)
+
+
 async def test_listeners_notified_and_unsubscribed() -> None:
     fake = Fake()
     ex = make(fake)

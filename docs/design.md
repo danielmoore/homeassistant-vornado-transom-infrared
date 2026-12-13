@@ -70,7 +70,7 @@ Captured codes and their verification status are in `signals.md`.
 6. The integration is the only IR transmitter. It does not try to detect rogue signals from the physical remote.
 7. State is dead-reckoned (assumed) from the commands the integration has sent, and is restored across HA restarts.
 8. The dead-reckoned state is fully visible to the user: power, speed, vent direction, Auto active, setpoint, whether the unit is assumed idle and the time of the last command. This is enough for the user to see what to change on the real fan to match.
-9. Manual resync: the user can set the assumed state to match the real fan without sending IR (for example via entities or an action). Nothing is sent to the fan when resyncing.
+9. Manual resync: the user can set the assumed state to match the real fan (for example via entities or an action). By default the target is set to the same state and nothing is sent. Optionally the target is kept, and the integration then sends what moves the fan from the resynced state to the target.
 10. If the selected emitter is unavailable, the entities are unavailable.
 11. Multiple fans, each with its own emitter, are allowed.
 12. Minimum HA version is 2026.11.0.
@@ -109,4 +109,4 @@ Captured codes and their verification status are in `signals.md`.
 - **Changes while power is off.** Store target direction, Auto and setpoint and send nothing. When power is next turned on, send Power, then the presses that move the unit from its remembered settings to the targets. Setting a speed on an off fan turns it on.
 - **Throttling and waking.** Sends are throttled to at most one per configurable interval (default 5 s). Changes requested during the interval are coalesced and sent when it ends. Every send while the unit is on starts with a wake press, because the unit is always assumed to be idle. The parts of one split send are not separate sends, since they arrive ~2.2 s apart while the unit is awake.
 - **Speed change inside the setpoint window.** Wait until the setpoint window has passed before sending speed presses, plus a transfer lag margin.
-- **Resync.** The action `vornado_transom_infrared.set_assumed_state` targets the fan entity, takes optional fields (power, speed, direction, auto, setpoint) and changes state without sending IR. Diagnostic entities show the last command time and assumed idle.
+- **Resync.** The action `vornado_transom_infrared.set_assumed_state` targets the fan entity, takes optional fields (power, speed, direction, auto, setpoint) and sets target and assumed state without sending IR. With `keep_target`, it changes the assumed state only, so the executor then sends what moves the unit from the resynced state to the target. A resync during a split send stops the remaining payloads and replans from the resynced state. Diagnostic entities show the last command time and assumed idle.

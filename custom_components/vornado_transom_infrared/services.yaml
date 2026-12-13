@@ -30,3 +30,7 @@ set_assumed_state:
           max: 90
           unit_of_measurement: "°F"
           mode: box
+    keep_target:
+      default: false
+      selector:
+        boolean:
